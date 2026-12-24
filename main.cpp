@@ -10,6 +10,6 @@ int main(int argc, char *argv[])
     QApplication a(argc, argv);
     MainWindow w;
     w.show();
-    QMessageBox::information(nullptr, "Text", QString::fromStdWString(fixLayout(L"Ghbdsn? Dflbvt/")));
+    QMessageBox::information(nullptr, "Text", QString::fromStdWString(transliterate(L"Каша")));
     return QApplication::exec();
 }

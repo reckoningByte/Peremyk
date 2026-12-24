@@ -32,3 +32,9 @@ qt_generate_deploy_app_script(
     NO_UNSUPPORTED_PLATFORM_ERROR
 )
 install(SCRIPT ${deploy_script})
+
+add_executable(converter_tests converter_tests.cpp converter.cpp)
+
+if(MSVC)
+    target_compile_options(converter_tests PRIVATE /utf-8)
+endif()
