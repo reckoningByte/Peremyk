@@ -17,6 +17,8 @@ qt_add_executable(Peremyk
     flags.h
     language.cpp
     language.h
+    keyboard.cpp
+    keyboard.h
     selection.cpp
     selection.h
     converter.h

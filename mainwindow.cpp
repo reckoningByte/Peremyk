@@ -104,6 +104,7 @@ void MainWindow::createWindow()
 
     m_enabled = new QCheckBox;
     m_layoutOn = new QCheckBox;
+    m_switchKeyboard = new QCheckBox;
     m_translitOn = new QCheckBox;
     m_layoutEdit = new HotkeyEdit;
     m_translitEdit = new HotkeyEdit;
@@ -115,6 +116,8 @@ void MainWindow::createWindow()
     m_translitEdit->setHotkey(loadHotkey("translit", {MOD_ALT, 'W'}));
     m_layoutOn->setChecked(QSettings().value("layout/enabled", true).toBool());
     m_translitOn->setChecked(QSettings().value("translit/enabled", true).toBool());
+    m_switchKeyboard->setChecked(QSettings().value("layout/switchKeyboard", true).toBool());
+    m_switchKeyboard->setEnabled(m_layoutOn->isChecked());
     m_layoutEdit->setEnabled(m_layoutOn->isChecked());
     m_translitEdit->setEnabled(m_translitOn->isChecked());
     m_autostart->setChecked(isAutostartOn());
@@ -135,8 +138,9 @@ void MainWindow::createWindow()
     grid->setColumnStretch(0, 1);
     grid->addLayout(createFunction(m_layoutOn, "ghbdsn ↔ привіт"), 0, 0);
     grid->addWidget(m_layoutEdit, 0, 1);
-    grid->addLayout(createFunction(m_translitOn, "Київ ↔ Kyiv"), 1, 0);
-    grid->addWidget(m_translitEdit, 1, 1);
+    grid->addWidget(m_switchKeyboard, 1, 0, 1, 2); // на обидва стовпці
+    grid->addLayout(createFunction(m_translitOn, "Київ ↔ Kyiv"), 2, 0);
+    grid->addWidget(m_translitEdit, 2, 1);
     m_layoutEdit->setFixedWidth(150);
     m_translitEdit->setFixedWidth(150);
 
@@ -151,11 +155,15 @@ void MainWindow::createWindow()
     layout->addWidget(m_status);
     layout->addStretch();
     setCentralWidget(central);
-    setFixedSize(420, 320);
+    setFixedSize(420, 355);
 
     connect(m_enabled, &QCheckBox::toggled, this, &MainWindow::setEnabledState);
     connect(m_layoutOn, &QCheckBox::toggled, this, [this](bool on) {
         setFunctionState("layout", m_layoutEdit, on);
+        m_switchKeyboard->setEnabled(on);
+    });
+    connect(m_switchKeyboard, &QCheckBox::toggled, this, [](bool on) {
+        QSettings().setValue("layout/switchKeyboard", on);
     });
     connect(m_translitOn, &QCheckBox::toggled, this, [this](bool on) {
         setFunctionState("translit", m_translitEdit, on);
@@ -226,6 +234,8 @@ void MainWindow::updateTexts()
                         "Select text in any program and press the keys. "
                         "If nothing is selected, the whole text field changes."));
     m_layoutOn->setText(say("Виправити розкладку", "Fix keyboard layout"));
+    m_switchKeyboard->setText(say("Після виправлення перемикати мову клавіатури",
+                                  "Then switch the keyboard language too"));
     m_translitOn->setText(say("Транслітерація", "Transliterate"));
     m_autostart->setText(say("Запускати разом із Windows", "Start with Windows"));
 }
@@ -400,8 +410,9 @@ void MainWindow::convert(int hotkeyId)
     const int key = (isLayout ? m_layoutEdit : m_translitEdit)->hotkey().key;
 
     // Копіювання і вставлення мають паузи, тому працюють в окремому потоці.
-    m_worker = QThread::create([isLayout, key] {
-        convertSelection(isLayout ? fixLayout : transliterate, key);
+    const bool switchLanguage = isLayout && m_switchKeyboard->isChecked();
+    m_worker = QThread::create([isLayout, key, switchLanguage] {
+        convertSelection(isLayout ? fixLayout : transliterate, key, switchLanguage);
     });
     connect(m_worker, &QThread::finished, this, [this] {
         m_worker->deleteLater();

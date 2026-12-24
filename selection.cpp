@@ -1,5 +1,7 @@
 #include "selection.h"
 
+#include "keyboard.h"
+
 #include <windows.h>
 
 #include <cstring>
@@ -114,6 +116,30 @@ static bool isTerminal(HWND window)
             return true;
     }
     return false;
+}
+
+// Звичайні текстові поля Windows (Блокнот та інші) одразу кажуть, що в них виділено.
+// Повертає true, лише коли точно відомо, що нічого. Інакше доведеться пробувати Ctrl+C.
+static bool isSelectionEmpty(HWND window)
+{
+    GUITHREADINFO info = {};
+    info.cbSize = sizeof(info);
+    if (!GetGUIThreadInfo(GetWindowThreadProcessId(window, nullptr), &info) || !info.hwndFocus)
+        return false;
+
+    wchar_t name[64] = {};
+    GetClassNameW(info.hwndFocus, name, 64);
+    bool isTextField = false;
+    for (const wchar_t *known : {L"Edit", L"RichEdit20W", L"RICHEDIT50W", L"RichEditD2DPT"})
+        isTextField = isTextField || lstrcmpiW(name, known) == 0;
+    if (!isTextField)
+        return false; // чуже поле може не знати цього запитання й відповісти навмання
+
+    DWORD_PTR selection = 0;
+    if (!SendMessageTimeoutW(info.hwndFocus, EM_GETSEL, 0, 0, SMTO_ABORTIFHUNG, 200, &selection))
+        return false;
+    // У двох половинах числа початок і кінець виділення. 0xFFFF означає "не вмістилося".
+    return LOWORD(selection) != 0xFFFF && LOWORD(selection) == HIWORD(selection);
 }
 
 // ---------- Буфер обміну ----------
@@ -234,7 +260,9 @@ static bool writeText(HWND owner, const std::wstring &text)
 }
 
 // Копіює виділене. Якщо за вказаний час буфер не змінився, значить, нічого не виділено.
-static std::wstring copySelection(HWND owner, DWORD milliseconds, bool &clipboardChanged)
+// settleTime - скільки ще почекати після зміни буфера, перш ніж читати.
+static std::wstring copySelection(HWND owner, DWORD milliseconds, bool &clipboardChanged,
+                                  DWORD settleTime = 0)
 {
     const DWORD before = GetClipboardSequenceNumber();
     pressCtrlWith('C');
@@ -245,6 +273,7 @@ static std::wstring copySelection(HWND owner, DWORD milliseconds, bool &clipboar
         if (GetClipboardSequenceNumber() == before)
             continue;
         clipboardChanged = true;
+        pause(settleTime);
         const std::wstring text = readText(owner);
         if (!text.empty())
             return text;
@@ -280,7 +309,8 @@ static bool isLineWithoutSelection(HWND owner)
 
 // ---------- Усе разом ----------
 
-static bool convertSelection(HWND owner, std::wstring (*convert)(const std::wstring &), int hotkey)
+static bool convertSelection(HWND owner, std::wstring (*convert)(const std::wstring &),
+                             int hotkey, bool switchLanguage)
 {
     const HWND target = GetForegroundWindow();
     if (!target || isTerminal(target) || !waitForRelease(hotkey))
@@ -291,14 +321,18 @@ static bool convertSelection(HWND owner, std::wstring (*convert)(const std::wstr
         return false;
 
     bool clipboardChanged = false;
-    std::wstring text = copySelection(owner, 500, clipboardChanged);
+    std::wstring text;
+    if (!isSelectionEmpty(target))
+        text = copySelection(owner, 300, clipboardChanged);
 
     // Нічого не виділено, тож беремо весь текст у полі.
     const bool nothingSelected = !clipboardChanged || isLineWithoutSelection(owner);
     const bool wholeText = nothingSelected && GetForegroundWindow() == target;
     if (wholeText) {
         pressCtrlWith('A');
-        text = copySelection(owner, 1000, clipboardChanged);
+        // Повільна програма могла лише зараз виконати наш перший Ctrl+C.
+        // Чекаємо ще трохи, щоб прочитати весь текст, а не той шматок.
+        text = copySelection(owner, 1000, clipboardChanged, 60);
     } else if (nothingSelected) {
         text.clear(); // вікно вже інше, нічого не робимо
     }
@@ -312,7 +346,10 @@ static bool convertSelection(HWND owner, std::wstring (*convert)(const std::wstr
                          && writeText(owner, converted);
     if (replace) {
         pressCtrlWith('V');
-        pause(500); // програма має встигнути забрати текст
+        pause(100);
+        if (switchLanguage)
+            switchKeyboard(target, converted);
+        pause(400); // програма має встигнути забрати текст
         if (GetClipboardOwner() != owner)
             return true; // хтось уже скопіював щось нове, не затираємо
     }
@@ -326,14 +363,14 @@ static bool convertSelection(HWND owner, std::wstring (*convert)(const std::wstr
     return replace;
 }
 
-bool convertSelection(std::wstring (*convert)(const std::wstring &), int hotkey)
+bool convertSelection(std::wstring (*convert)(const std::wstring &), int hotkey, bool switchLanguage)
 {
     // Буфером обміну має володіти якесь вікно. Створюємо невидиме, лише для цього.
     HWND owner = CreateWindowExW(0, L"STATIC", nullptr, 0, 0, 0, 0, 0, HWND_MESSAGE,
                                  nullptr, GetModuleHandleW(nullptr), nullptr);
     if (!owner)
         return false;
-    const bool replaced = convertSelection(owner, convert, hotkey);
+    const bool replaced = convertSelection(owner, convert, hotkey, switchLanguage);
     DestroyWindow(owner);
     return replaced;
 }

@@ -44,6 +44,7 @@ private:
     QCheckBox *m_enabled = nullptr;
     QWidget *m_functions = nullptr;    // частина вікна з обома функціями
     QCheckBox *m_layoutOn = nullptr;   // чи ввімкнено виправлення розкладки
+    QCheckBox *m_switchKeyboard = nullptr; // чи перемикати після цього мову клавіатури
     QCheckBox *m_translitOn = nullptr; // чи ввімкнено транслітерацію
     QLabel *m_hint = nullptr;
     QCheckBox *m_autostart = nullptr;

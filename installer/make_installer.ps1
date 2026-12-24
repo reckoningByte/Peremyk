@@ -1,6 +1,6 @@
 # Collects Peremyk.exe with everything it needs and packs it into one setup file.
 # Before running: build Peremyk in Qt Creator in Release mode.
-param([string]$Version = "1.0.0")
+param([string]$Version = "1.1.0")
 $ErrorActionPreference = "Stop"
 
 function Stop-WithMessage($text) {

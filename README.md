@@ -14,6 +14,7 @@ Select the text in any program, press a hotkey, and it is replaced in place. If 
 ## Features
 
 - **Does not watch what you type.** Windows wakes the app only when you press one of its two hotkeys. It works offline and sends nothing anywhere.
+- **Switches the keyboard language.** After fixing the layout, you can go on typing in the right language. This can be turned off.
 - **Keeps your clipboard.** Whatever you copied before is put back after the replacement.
 - **Stays out of the way.** It lives next to the clock and can start together with Windows.
 - **Your own hotkeys.** Both can be changed in the window, and each function can be turned off separately.
@@ -42,6 +43,7 @@ To make an installer, build the project in Release mode, install [NSIS](https://
 | `converter.h`, `converter.cpp` | Converts text. Plain C++, knows nothing about Windows or Qt. |
 | `converter_tests.cpp` | Tests for the converter. |
 | `selection.h`, `selection.cpp` | Copies the selected text, pastes the result and restores the clipboard. |
+| `keyboard.h`, `keyboard.cpp` | Switches the keyboard language. |
 | `mainwindow.h`, `mainwindow.cpp` | The settings window, the tray icon and the hotkeys. |
 | `hotkeyedit.h`, `hotkeyedit.cpp` | The field where a new hotkey is pressed. |
 | `language.h`, `language.cpp` | The interface language and the choice between the two texts. |
